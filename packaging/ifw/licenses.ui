@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Licenses</class>
+ <widget class="QWidget" name="Licenses">
+  <property name="windowTitle"><string>Licenses</string></property>
+  <layout class="QVBoxLayout" name="LicensesLayout">
+   <item>
+    <widget class="QTabWidget" name="LicenseTabs">
+     <widget class="QWidget" name="DesktopTab">
+      <attribute name="title"><string>Desktop</string></attribute>
+      <layout class="QVBoxLayout" name="DesktopLayout">
+       <item><widget class="QPlainTextEdit" name="DesktopLicense">
+        <property name="readOnly"><bool>true</bool></property>
+       </widget></item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="NoticesTab">
+      <attribute name="title"><string>Third-party notices</string></attribute>
+      <layout class="QVBoxLayout" name="NoticesLayout">
+       <item><widget class="QPlainTextEdit" name="ThirdPartyNotices">
+        <property name="readOnly"><bool>true</bool></property>
+       </widget></item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+   <item><widget class="QCheckBox" name="Accept">
+    <property name="text"><string>I accept the applicable license terms</string></property>
+   </widget></item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

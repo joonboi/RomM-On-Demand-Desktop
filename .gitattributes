@@ -1,0 +1,2 @@
+# Preserve unified diff formatting in release provenance patches.
+docs/provenance/*.patch -whitespace

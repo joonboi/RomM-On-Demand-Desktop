@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file alias="connected.svg">icons/connected.svg</file>
+        <file alias="connecting.svg">icons/connecting.svg</file>
+        <file alias="disconnected.svg">icons/disconnected.svg</file>
+        <file alias="error.svg">icons/error.svg</file>
+    </qresource>
+</RCC>

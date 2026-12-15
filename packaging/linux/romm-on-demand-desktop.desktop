@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RomM-On-Demand Desktop
+Comment=Access your RomM library on demand
+Exec=romm-on-demand-desktop
+Icon=romm-on-demand-desktop
+Terminal=false
+Categories=Game;Utility;
+StartupNotify=false

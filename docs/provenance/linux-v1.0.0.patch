@@ -1,0 +1,247 @@
+diff --git b/CMakeLists.txt a/CMakeLists.txt
+index 7f8ab5e..0bfffa3 100644
+--- b/CMakeLists.txt
++++ a/CMakeLists.txt
+@@ -30,55 +30,6 @@ endif()
+ add_library(romm-api-headers INTERFACE)
+ target_include_directories(romm-api-headers INTERFACE $<TARGET_PROPERTY:RomM::romm,INTERFACE_INCLUDE_DIRECTORIES>)
+ 
+-# The maintenance helper embeds separate release trust anchors. Raw signed
+-# development fixtures continue to use an explicitly configured test key.
+-set(ROMM_UPDATE_PUBLIC_KEY_HEX "" CACHE STRING "Trusted engine Ed25519 public key (32 bytes, hex)")
+-set(ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX "" CACHE STRING "Trusted desktop Ed25519 public key (32 bytes, hex)")
+-foreach(ROMM_KEY ROMM_UPDATE_PUBLIC_KEY_HEX ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX)
+-    if(ROMM_DESKTOP_PRODUCTION OR NOT "${${ROMM_KEY}}" STREQUAL "")
+-        string(LENGTH "${${ROMM_KEY}}" ROMM_UPDATE_KEY_LENGTH)
+-        if(NOT ROMM_UPDATE_KEY_LENGTH EQUAL 64 OR
+-           NOT "${${ROMM_KEY}}" MATCHES "^[0-9a-fA-F]+$" OR
+-           "${${ROMM_KEY}}" MATCHES "^0+$")
+-            message(FATAL_ERROR "${ROMM_KEY} must be a configured Ed25519 update public key")
+-        endif()
+-    endif()
+-endforeach()
+-find_package(LibArchive QUIET)
+-find_package(ZLIB REQUIRED)
+-if(NOT LibArchive_FOUND)
+-    if(ROMM_DESKTOP_PRODUCTION OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+-        message(FATAL_ERROR "Libarchive development files are required")
+-    endif()
+-    find_library(ROMM_LIBARCHIVE_RUNTIME NAMES libarchive.so.13 REQUIRED)
+-    add_library(LibArchive::LibArchive UNKNOWN IMPORTED)
+-    set_target_properties(LibArchive::LibArchive PROPERTIES IMPORTED_LOCATION "${ROMM_LIBARCHIVE_RUNTIME}")
+-endif()
+-
+-find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+-if(APPLE AND ROMM_DESKTOP_PRODUCTION)
+-    set(ROMM_MACOS_SIGNING_MODE "DEVELOPER_ID" CACHE STRING "macOS production signing policy")
+-    set_property(CACHE ROMM_MACOS_SIGNING_MODE PROPERTY STRINGS ADHOC DEVELOPER_ID)
+-    set(ROMM_MACOS_TEAM_ID "" CACHE STRING "Developer ID team identifier")
+-
+-    if(ROMM_MACOS_SIGNING_MODE STREQUAL "DEVELOPER_ID")
+-        string(LENGTH "${ROMM_MACOS_TEAM_ID}" ROMM_TEAM_ID_LENGTH)
+-        if(NOT ROMM_TEAM_ID_LENGTH EQUAL 10 OR NOT ROMM_MACOS_TEAM_ID MATCHES "^[A-Z0-9]+$")
+-            message(FATAL_ERROR "Production Developer ID mode requires the team identifier")
+-        endif()
+-        add_compile_definitions(ROMM_MACOS_ADHOC=0
+-                                ROMM_MACOS_TEAM_ID="${ROMM_MACOS_TEAM_ID}")
+-    elseif(ROMM_MACOS_SIGNING_MODE STREQUAL "ADHOC")
+-        add_compile_definitions(ROMM_MACOS_ADHOC=1)
+-    else()
+-        message(FATAL_ERROR "Unsupported macOS production signing mode")
+-    endif()
+-
+-    message(STATUS "macOS production signing: ${ROMM_MACOS_SIGNING_MODE}")
+-    add_compile_definitions(
+-        ROMM_UPDATE_PUBLIC_KEY_HEX="${ROMM_UPDATE_PUBLIC_KEY_HEX}")
+-endif()
+-
+ add_executable(romm-on-demand-desktop
+     src/main.cpp
+     src/update/UpdateChecker.hpp
+@@ -174,16 +125,43 @@ else()
+     message(FATAL_ERROR "Unsupported desktop platform")
+ endif()
+ 
++# The maintenance helper embeds separate release trust anchors. Raw signed
++# development fixtures continue to use an explicitly configured test key.
++set(ROMM_UPDATE_PUBLIC_KEY_HEX "" CACHE STRING "Trusted engine Ed25519 public key (32 bytes, hex)")
++set(ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX "" CACHE STRING "Trusted desktop Ed25519 public key (32 bytes, hex)")
++foreach(ROMM_KEY ROMM_UPDATE_PUBLIC_KEY_HEX ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX)
++    if(ROMM_DESKTOP_PRODUCTION OR NOT "${${ROMM_KEY}}" STREQUAL "")
++        string(LENGTH "${${ROMM_KEY}}" ROMM_UPDATE_KEY_LENGTH)
++        if(NOT ROMM_UPDATE_KEY_LENGTH EQUAL 64 OR
++           NOT "${${ROMM_KEY}}" MATCHES "^[0-9a-fA-F]+$" OR
++           "${${ROMM_KEY}}" MATCHES "^0+$")
++            message(FATAL_ERROR "${ROMM_KEY} must be a configured Ed25519 update public key")
++        endif()
++    endif()
++endforeach()
++find_package(LibArchive QUIET)
++find_package(ZLIB REQUIRED)
++if(NOT LibArchive_FOUND)
++    if(ROMM_DESKTOP_PRODUCTION OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
++        message(FATAL_ERROR "Libarchive development files are required")
++    endif()
++    find_library(ROMM_LIBARCHIVE_RUNTIME NAMES libarchive.so.13 REQUIRED)
++    add_library(LibArchive::LibArchive UNKNOWN IMPORTED)
++    set_target_properties(LibArchive::LibArchive PROPERTIES IMPORTED_LOCATION "${ROMM_LIBARCHIVE_RUNTIME}")
++endif()
++
++find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+ if(APPLE AND ROMM_DESKTOP_PRODUCTION)
+-    target_link_libraries(romm-desktop-platform PRIVATE OpenSSL::Crypto)
++    set(ROMM_MACOS_TEAM_ID "" CACHE STRING "Developer ID team for hardened runtime library validation")
++    string(LENGTH "${ROMM_MACOS_TEAM_ID}" ROMM_TEAM_ID_LENGTH)
++    if(NOT ROMM_TEAM_ID_LENGTH EQUAL 10 OR NOT ROMM_MACOS_TEAM_ID MATCHES "^[A-Z0-9]+$")
++        message(FATAL_ERROR "Production macOS requires the Developer ID team identifier")
++    endif()
++    add_compile_definitions(ROMM_MACOS_TEAM_ID="${ROMM_MACOS_TEAM_ID}"
++                            ROMM_UPDATE_PUBLIC_KEY_HEX="${ROMM_UPDATE_PUBLIC_KEY_HEX}")
+     target_link_libraries(romm-on-demand-desktop PRIVATE OpenSSL::Crypto)
+ endif()
+-
+ add_executable(romm-engine-maintenance src/update/MaintenanceMain.cpp src/update/PackageDownload.hpp)
+-if(WIN32)
+-    target_compile_definitions(romm-engine-maintenance PRIVATE NOMINMAX)
+-    target_link_libraries(romm-engine-maintenance PRIVATE bcrypt)
+-endif()
+ target_compile_definitions(romm-engine-maintenance PRIVATE
+     ROMM_DESKTOP_PRODUCTION=$<BOOL:${ROMM_DESKTOP_PRODUCTION}>
+     ROMM_UPDATE_PUBLIC_KEY_HEX="${ROMM_UPDATE_PUBLIC_KEY_HEX}"
+@@ -201,6 +179,7 @@ endif()
+ option(ROMM_BUILD_UPDATE_TESTS "Build updater regression tests" OFF)
+ if(ROMM_BUILD_UPDATE_TESTS)
+     enable_testing()
++    find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+     add_executable(romm-update-metadata-test
+         tests/update/metadata_test.cpp
+         src/update/UpdateChecker.hpp
+diff --git b/platforms/windows/CMakeLists.txt a/platforms/windows/CMakeLists.txt
+index 1d2893a..b733948 100644
+--- b/platforms/windows/CMakeLists.txt
++++ a/platforms/windows/CMakeLists.txt
+@@ -3,26 +3,14 @@ find_package(nlohmann_json CONFIG REQUIRED)
+ 
+ set(WINFSP_ROOT "C:/Program Files (x86)/WinFsp" CACHE PATH "WinFsp SDK directory")
+ 
+-# Determine the target architecture independently of the CMake generator.
+-set(ROMM_WINDOWS_ARCH "${CMAKE_CXX_COMPILER_ARCHITECTURE_ID}")
+-
+-if(ROMM_WINDOWS_ARCH STREQUAL "")
+-    set(ROMM_WINDOWS_ARCH "${CMAKE_GENERATOR_PLATFORM}")
+-endif()
+-
+-string(TOLOWER "${ROMM_WINDOWS_ARCH}" ROMM_WINDOWS_ARCH)
+-
+-if(ROMM_WINDOWS_ARCH STREQUAL "arm64")
++if(CMAKE_GENERATOR_PLATFORM MATCHES "^[Aa][Rr][Mm]64$")
+     set(WINFSP_ARCH a64)
+-elseif(ROMM_WINDOWS_ARCH MATCHES "^(x64|amd64|x86_64)$")
++elseif(CMAKE_GENERATOR_PLATFORM STREQUAL "x64")
+     set(WINFSP_ARCH x64)
+ else()
+-    message(FATAL_ERROR "Unsupported Windows architecture: ${ROMM_WINDOWS_ARCH}")
++    message(FATAL_ERROR "Unsupported Windows architecture")
+ endif()
+ 
+-message(STATUS "Windows target architecture: ${ROMM_WINDOWS_ARCH}")
+-message(STATUS "WinFsp library architecture: ${WINFSP_ARCH}")
+-
+ find_path(WINFSP_INCLUDE_DIR NAMES winfsp/winfsp.h HINTS "${WINFSP_ROOT}/inc" REQUIRED)
+ find_library(WINFSP_LIBRARY NAMES "winfsp-${WINFSP_ARCH}" HINTS "${WINFSP_ROOT}/lib" REQUIRED)
+ 
+diff --git b/platforms/windows/WindowsFilesystem.cpp a/platforms/windows/WindowsFilesystem.cpp
+index 015b8af..086fe76 100644
+--- b/platforms/windows/WindowsFilesystem.cpp
++++ a/platforms/windows/WindowsFilesystem.cpp
+@@ -1,5 +1,5 @@
+ #include "../../src/engine/EngineApi.hpp"
+-#include "WindowsFilesystem.hpp"
++﻿#include "WindowsFilesystem.hpp"
+ #include <winfsp/winfsp.h>
+ #include <sddl.h>
+ #include <QString>
+diff --git b/src/update/MacBundleTransaction.hpp a/src/update/MacBundleTransaction.hpp
+index 78ce202..6313107 100644
+--- b/src/update/MacBundleTransaction.hpp
++++ a/src/update/MacBundleTransaction.hpp
+@@ -3,7 +3,6 @@
+ #if defined(Q_OS_MACOS) && ROMM_DESKTOP_PRODUCTION
+ #include "MacEngineStore.hpp"
+ #include "UpdateTransaction.hpp"
+-#include <QTemporaryDir>
+ #include <cstdio>
+ #include <fcntl.h>
+ 
+@@ -27,11 +26,6 @@ inline void copyMacBundle(const QString& from, const QString& to) {
+ 
+ inline bool assessMacBundle(const QString& bundle) {
+     if (!verifyMacReleaseCode(bundle)) return false;
+-#if ROMM_MACOS_ADHOC
+-    // Release identity is authenticated by the Ed25519 manifest.
+-    // Ad-hoc signing verifies bundle integrity, not publisher identity.
+-    return true;
+-#else
+     QProcess assessment;
+     assessment.start("/usr/sbin/spctl", {"--assess", "--type", "execute", bundle});
+     if (!assessment.waitForStarted(5000) || !assessment.waitForFinished(30000)) {
+@@ -40,7 +34,6 @@ inline bool assessMacBundle(const QString& bundle) {
+         return false;
+     }
+     return assessment.exitStatus() == QProcess::NormalExit && assessment.exitCode() == 0;
+-#endif
+ }
+ 
+ class MacBundleTransaction {
+@@ -98,7 +91,7 @@ public:
+     void install(const QString& staged, Probe probe) const {
+         if (QFileInfo(live_).canonicalFilePath() != live_ || !verifyMacReleaseCode(live_) ||
+             !assessMacBundle(staged))
+-            throw std::runtime_error("Installed or candidate bundle failed the configured macOS signing policy");
++            throw std::runtime_error("Expected a signed installed bundle and a notarized candidate");
+         const auto parent = QFileInfo(live_).absolutePath();
+         QTemporaryDir prepared(QDir(parent).filePath(".romm-bundle-incoming-XXXXXX"));
+         if (!prepared.isValid())
+diff --git b/src/update/MacEngineStore.hpp a/src/update/MacEngineStore.hpp
+index f35aca3..b54b28f 100644
+--- b/src/update/MacEngineStore.hpp
++++ a/src/update/MacEngineStore.hpp
+@@ -20,15 +20,9 @@ inline QString macEngineStore() {
+ 
+ inline bool verifyMacReleaseCode(const QString& path) {
+     QProcess check;
+-    QStringList options{"--verify", "--strict", "--all-architectures"};
+-#if !ROMM_MACOS_ADHOC
+     const auto requirement = QStringLiteral("=anchor apple generic and certificate leaf[subject.OU] = \""
+                                            ROMM_MACOS_TEAM_ID "\"");
+-    options.append("-R" + requirement);
+-#endif
+-    // In ad-hoc mode this verifies integrity, not publisher identity.
+-    // Publisher authentication must come from the signed release manifest.
+-    options.append(path);
++    QStringList options{"--verify", "--strict", "--all-architectures", "-R" + requirement, path};
+     if (QFileInfo(path).isDir()) options.prepend("--deep");
+     check.start("/usr/bin/codesign", options);
+     if (!check.waitForStarted(5000) || !check.waitForFinished(15000)) {
+diff --git b/src/update/MaintenanceMain.cpp a/src/update/MaintenanceMain.cpp
+index 5f210fa..71b740a 100644
+--- b/src/update/MaintenanceMain.cpp
++++ a/src/update/MaintenanceMain.cpp
+@@ -143,7 +143,7 @@ void publishMacEngine(const SignedUpdate& selected, const QString& candidate)
+     }
+     if (!privateMacEngineStore(store) || !verifyMacReleaseCode(candidate) ||
+         probeEngineFile(candidate) != package.version)
+-        throw std::runtime_error("Engine must satisfy the configured macOS signing policy and ABI");
++        throw std::runtime_error("Engine must have a valid compatible Developer ID signature and ABI");
+     const auto name = package.version + "-" + package.sourceCommit;
+     if (QFileInfo::exists(QDir(store).filePath(name)))
+         throw std::runtime_error("External engine version already exists");
+@@ -440,7 +440,7 @@ int main(int argc, char** argv)
+                     throw std::runtime_error("The application directory is protected; use the macOS installer");
+                 if (!assessMacBundle(staged) ||
+                     probeEngineFile(QDir(staged).filePath("Contents/Frameworks/libromm.1.dylib")) != "1.0.0")
+-                    throw std::runtime_error("Expected a verified complete macOS application with a compatible baseline");
++                    throw std::runtime_error("Expected a notarized complete macOS application with a compatible baseline");
+             } else if (!archive || !verifyMacReleaseCode(staged)) {
+                 throw std::runtime_error("Expected a signed external macOS engine release");
+             }
