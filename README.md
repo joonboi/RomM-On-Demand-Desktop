@@ -54,18 +54,8 @@ Platform compatibility and validation coverage may vary.
 
 ## Download
 
-Production downloads are available through the
-[GitHub Releases](https://github.com/joonboi/RomM-On-Demand-Desktop/releases)
-page once published.
-
-| Platform | Recommended installer |
-| --- | --- |
-| Linux | RomM-On-Demand-Desktop-Linux.run |
-| Windows | RomM-On-Demand-Desktop-Windows.exe |
-| macOS | RomM-On-Demand-Desktop-macOS.dmg |
-
-Architecture-specific standalone archives are also
-provided with the release.
+Download the installer for your operating system from the
+[GitHub Releases](https://github.com/joonboi/RomM-On-Demand-Desktop/releases) page.
 
 ## Getting started
 
@@ -109,10 +99,7 @@ The desktop application and engine are independently
 versioned, allowing compatible engine updates without
 requiring a complete desktop application reinstall.
 
-Update packages are authenticated using Ed25519
-signatures and checked for integrity before installation.
-Update availability and compatibility depend on the
-published release packages.
+Updates are verified before installation to confirm they are genuine and intact.
 
 ## Building from source
 
