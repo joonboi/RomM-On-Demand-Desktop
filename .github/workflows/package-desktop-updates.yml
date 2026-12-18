@@ -42,6 +42,68 @@ jobs:
           path: release-tools
           persist-credentials: false
 
+      - name: Prepare and verify OpenSSL 3 signing
+        env:
+          TRUST_ANCHOR: ${{ vars.ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX }}
+          DESKTOP_SIGNING_KEY: ${{ secrets.ROMM_DESKTOP_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+
+          # macOS /usr/bin/openssl is LibreSSL. Its pkeyutl does not
+          # implement the OpenSSL raw Ed25519 signing options we require.
+          if ! brew list --versions openssl@3 >/dev/null 2>&1 ||
+             [[ ! -x "$(brew --prefix openssl@3)/bin/openssl" ]]; then
+            brew install openssl@3
+          fi
+          openssl_bin="$(brew --prefix openssl@3)/bin"
+          export PATH="$openssl_bin:$PATH"
+          printf '%s\n' "$openssl_bin" >> "$GITHUB_PATH"
+          openssl version | grep -E '^OpenSSL 3\.'
+
+          # Check the real signing key against the pinned public trust anchor
+          # before downloading or assembling payloads. Never print key data.
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          test -n "$DESKTOP_SIGNING_KEY"
+          test -n "$TRUST_ANCHOR"
+          printf '%s\n' "$DESKTOP_SIGNING_KEY" > "$work/release-key.pem"
+          openssl pkey -in "$work/release-key.pem" -pubout -outform DER \
+            -out "$work/release-public.der"
+          python3 - "$work/release-public.der" <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+          key = Path(sys.argv[1]).read_bytes()
+          expected = bytes.fromhex("302a300506032b6570032100") + bytes.fromhex(os.environ["TRUST_ANCHOR"])
+          if len(expected) != 44 or key != expected:
+              raise SystemExit("Desktop signing key does not match the pinned Ed25519 trust anchor")
+          print("PASS: release signing key matches trust anchor")
+          PY
+          rm -f "$work/release-key.pem"
+
+          # Exercise the actual release signing helper using a disposable
+          # Ed25519 key. This checks both signing and verification, not only
+          # the CLI's version number.
+          openssl genpkey -algorithm ED25519 -out "$work/test-key.pem"
+          openssl pkey -in "$work/test-key.pem" -pubout -outform DER \
+            -out "$work/test-public.der"
+          PYTHONDONTWRITEBYTECODE=1 python3 - "$work" <<'PY'
+          import importlib
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "release-tools/scripts")
+          release = importlib.import_module("package-engine-release")
+          work = Path(sys.argv[1])
+          fixture = work / "fixture"
+          fixture.mkdir()
+          public_key = (work / "test-public.der").read_bytes()
+          release.write_signed_release(fixture, {"test": "desktop signing preflight"},
+                                       work / "test-key.pem", public_key[12:].hex())
+          assert (fixture / "manifest.sig").stat().st_size == 64
+          print("PASS: OpenSSL 3 Ed25519 signing and verification")
+          PY
+
       - uses: actions/download-artifact@v7
         with:
           run-id: ${{ inputs.production_run }}
