@@ -353,7 +353,7 @@ jobs:
 
   publish:
     needs: [resolve, sign]
-    if: needs.resolve.outputs.needed == 'true'
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.sign.result == 'success' && needs.resolve.outputs.needed == 'true' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
