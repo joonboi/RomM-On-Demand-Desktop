@@ -42,7 +42,12 @@ private:
     void requestQuit();
     void requestUpdateCheck();
     void stageRemoteUpdate(const QString& component, const QString& version, bool manual, const QString& installed);
-    void offerStagedUpdate(bool desktopUpdate, const QStringList& metadata, bool reportErrors = true);
+    void offerStagedUpdate(
+        bool desktopUpdate,
+        const QStringList& metadata,
+        bool reportErrors = true,
+        const QString& releaseNotes = {},
+        const QString& notesVersion = {});
     void showLogin();
     void showSettings();
     void showAbout();

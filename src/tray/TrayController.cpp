@@ -2,6 +2,7 @@
 
 #include <QAction>
 #include <QIcon>
+#include <QStringList>
 
 namespace desktop {
 
@@ -20,8 +21,8 @@ TrayController::TrayController(QObject* parent)
     menu_.addSeparator();
 
     settings_ = menu_.addAction("Settings");
-    auto* updates = menu_.addAction("Check for Updates");
-    connect(updates, &QAction::triggered, this, &TrayController::updateRequested);
+    updates_ = menu_.addAction("Check for Updates");
+    connect(updates_, &QAction::triggered, this, &TrayController::updateRequested);
     auto* about = menu_.addAction("About");
 
     menu_.addSeparator();
@@ -152,6 +153,41 @@ void TrayController::show()
 bool TrayController::isAvailable() const
 {
     return QSystemTrayIcon::isSystemTrayAvailable();
+}
+
+void TrayController::setAvailableUpdates(
+    const QString& engine,
+    const QString& desktop,
+    bool notify)
+{
+    const bool changed =
+        availableEngine_ != engine ||
+        availableDesktop_ != desktop;
+
+    availableEngine_ = engine;
+    availableDesktop_ = desktop;
+
+    QStringList available;
+
+    if (!engine.isEmpty())
+        available.append("Engine " + engine);
+
+    if (!desktop.isEmpty())
+        available.append("Desktop " + desktop);
+
+    updates_->setText(available.isEmpty()
+        ? "Check for Updates"
+        : "Check for Updates (available)");
+
+    if (notify && changed && !available.isEmpty() &&
+        QSystemTrayIcon::supportsMessages()) {
+        tray_.showMessage(
+            "RomM-On-Demand — Updates available",
+            available.join("\n") +
+                "\nUse Check for Updates when ready.",
+            QSystemTrayIcon::Information,
+            10000);
+    }
 }
 
 }

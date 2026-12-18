@@ -1,6 +1,7 @@
 #pragma once
 #include <QLibrary>
 #include <QVersionNumber>
+#include <QRegularExpression>
 #include <QDebug>
 #include <QString>
 #include <romm/romm.h>
@@ -21,13 +22,29 @@ public:
         version_ = raw ? QString::fromUtf8(raw) : QString();
         qsizetype suffix = 0;
         const auto parsed = QVersionNumber::fromString(version_, &suffix);
-        if (parsed.isNull() || suffix != version_.size() ||
+        const auto prerelease = version_.mid(suffix);
+
+#if defined(ROMM_DESKTOP_PRODUCTION) && !ROMM_DESKTOP_PRODUCTION
+        const QRegularExpression allowedPrerelease(
+            QStringLiteral("^-(alpha|beta|rc)[.][0-9]+$"));
+
+        const bool validSuffix = prerelease.isEmpty() ||
+            allowedPrerelease.match(prerelease).hasMatch();
+#else
+        const bool validSuffix = prerelease.isEmpty();
+#endif
+
+        if (parsed.isNull() || !validSuffix ||
             parsed.segmentCount() != 3 ||
             parsed < QVersionNumber(1,0,0) || abi() != ROMM_ABI_VERSION) {
             qWarning() << "Incompatible engine:" << version_ << "ABI:" << abi();
             throw std::runtime_error("The RomM engine needs updating.");
         }
     }
+    template<class T> T resolveOptional(const char* name) {
+        return reinterpret_cast<T>(library_.resolve(name));
+    }
+
     template<class T> T resolve(const char* name) {
         auto symbol = library_.resolve(name);
         if (!symbol)

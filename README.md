@@ -31,10 +31,12 @@ library through normal filesystem paths.
 
 ## Features
 
-- On-demand access to your RomM game library.
+- On-demand access to games, updates, DLC, BIOS and firmware.
 - Progressive game data retrieval and local caching.
 - Native virtual filesystem integration.
-- System tray integration.
+- System tray integration and update notifications.
+- Visible ROMs and Firmware directories.
+- Update dialogs with version information and release notes.
 - Configurable application and cache settings.
 - Library connection and refresh controls.
 - Native graphical installers.
@@ -54,8 +56,15 @@ Platform compatibility and validation coverage may vary.
 
 ## Download
 
-Download the installer for your operating system from the
-[GitHub Releases](https://github.com/joonboi/RomM-On-Demand-Desktop/releases) page.
+New users can download the installer for their operating system from the
+[installer release](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/tag/v1.0.0).
+
+Existing users can select **Check for Updates** from the system tray
+to install the latest Desktop and engine versions independently.
+
+The latest
+[application releases](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/latest)
+contain signed application update packages, not standalone installers.
 
 ## Getting started
 

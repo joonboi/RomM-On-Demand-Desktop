@@ -1,7 +1,7 @@
 ﻿cmake_minimum_required(VERSION 3.20)
 
 project(RomMOnDemandDesktop
-    VERSION 1.0.0
+    VERSION 1.2.0
     LANGUAGES C CXX
 )
 
@@ -219,4 +219,36 @@ if(ROMM_BUILD_UPDATE_TESTS)
         target_compile_definitions(romm-update-maintenance-test PRIVATE ROMM_DESKTOP_PRODUCTION=0)
         target_link_libraries(romm-update-maintenance-test PRIVATE Qt6::Core Qt6::Network OpenSSL::Crypto LibArchive::LibArchive ZLIB::ZLIB)
     endif()
+endif()
+
+
+option(ROMM_BUILD_ENGINE_TESTS
+    "Build Desktop runtime engine capability tests" OFF)
+
+if(ROMM_BUILD_ENGINE_TESTS)
+    add_executable(romm-desktop-engine-test
+        tests/engine/runtime_content_test.cpp)
+    target_compile_definitions(romm-desktop-engine-test PRIVATE
+        ROMM_DESKTOP_PRODUCTION=0)
+    target_link_libraries(romm-desktop-engine-test PRIVATE
+        Qt6::Core romm-api-headers)
+endif()
+
+
+if(ROMM_BUILD_ENGINE_TESTS)
+    add_executable(romm-desktop-production-engine-test
+        tests/engine/runtime_content_test.cpp)
+    target_compile_definitions(romm-desktop-production-engine-test PRIVATE
+        ROMM_DESKTOP_PRODUCTION=1)
+    target_link_libraries(romm-desktop-production-engine-test PRIVATE
+        Qt6::Core romm-api-headers)
+endif()
+
+
+if(ROMM_BUILD_ENGINE_TESTS)
+    find_package(nlohmann_json CONFIG REQUIRED)
+    add_executable(romm-desktop-content-path-test
+        tests/engine/content_paths_test.cpp)
+    target_link_libraries(romm-desktop-content-path-test PRIVATE
+        nlohmann_json::nlohmann_json)
 endif()

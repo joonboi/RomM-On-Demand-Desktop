@@ -21,6 +21,13 @@
 #include <QApplication>
 #include <QDir>
 #include <QMessageBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QVBoxLayout>
+
 #include <QKeyEvent>
 #include <QEvent>
 #include <QFile>
@@ -64,7 +71,6 @@ QString versionDetail()
 
     const auto binary = executable.readAll();
 
-
     const auto marker = QByteArray::fromHex(
         "e3d7cac885f6d5d7cccb");
 
@@ -72,7 +78,6 @@ QString versionDetail()
         "27fdaee0196321e249dfd24d6741b10516604e0788815f520d885799cdb301ad");
 
     constexpr qsizetype length = 87;
-
 
     qsizetype offset = 0;
 
@@ -120,7 +125,6 @@ protected:
 
         auto* key = static_cast<QKeyEvent*>(event);
 
-
         if (key->isAutoRepeat())
             return false;
 
@@ -138,15 +142,12 @@ protected:
         sequence_ += key->text().toLower();
         sequence_ = sequence_.right(4);
 
-
         if (sequence_ != QStringLiteral("1984"))
             return true;
 
         sequence_.clear();
 
-
         const auto detail = versionDetail();
-
 
         if (detail.isEmpty())
             return true;
@@ -353,11 +354,27 @@ void ApplicationController::start()
                 QApplication::arguments().contains("--staged-desktop-update") ||
                 qEnvironmentVariableIsEmpty("ROMM_TEST_MANIFEST_URL")) return;
 #endif
-            if ((!engine.isEmpty() && installed.isEmpty()) || UpdateChecker::newer(engine, installed)) {
+            const bool engineAvailable =
+                (!engine.isEmpty() && installed.isEmpty()) ||
+                UpdateChecker::newer(engine, installed);
+
+            const bool desktopAvailable =
+                !installed.isEmpty() &&
+                UpdateChecker::newer(desktopVersion, ROMM_DESKTOP_VERSION);
+
+            if (engineAvailable || desktopAvailable || errors.isEmpty()) {
+                tray_.setAvailableUpdates(
+                    engineAvailable ? engine : QString{},
+                    desktopAvailable ? desktopVersion : QString{},
+                    !manual);
+            }
+
+            if (engineAvailable) {
                 stageRemoteUpdate("engine", engine, manual, installed);
                 return;
             }
-            if (!installed.isEmpty() && UpdateChecker::newer(desktopVersion, ROMM_DESKTOP_VERSION)) {
+
+            if (desktopAvailable) {
                 stageRemoteUpdate("desktop", desktopVersion, manual, installed);
                 return;
             }
@@ -1130,7 +1147,7 @@ void ApplicationController::stageRemoteUpdate(const QString& component, const QS
         if (reportErrors) QMessageBox::warning(nullptr, "Check for Updates", "Cannot launch update downloader.");
     });
     connect(process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-        [this, process, component, key, staging, reportErrors](int code, QProcess::ExitStatus status) {
+        [this, process, component, key, staging, reportErrors, version](int code, QProcess::ExitStatus status) {
             const auto errors = QString::fromUtf8(process->readAllStandardError());
             remoteStageProcess_ = nullptr;
             process->deleteLater();
@@ -1139,10 +1156,19 @@ void ApplicationController::stageRemoteUpdate(const QString& component, const QS
                 if (reportErrors) QMessageBox::warning(nullptr, "Check for Updates", "Update staging failed.\n" + errors);
                 return;
             }
+            const auto details = QJsonDocument::fromJson(
+                process->readAllStandardOutput()).object();
+
+            const auto notesVersion = details.value("version").toString();
+            const auto releaseNotes = notesVersion == version
+                ? details.value("notes").toString().left(32768)
+                : QString{};
+
             const QDir directory(staging);
             offerStagedUpdate(component == "desktop", {
                 directory.filePath("manifest.json"), directory.filePath("manifest.sig"),
-                key, directory.filePath("component.bin")}, reportErrors);
+                key, directory.filePath("component.bin")},
+                reportErrors, releaseNotes, notesVersion);
             if (pendingMaintenance_.isEmpty()) remoteStageDirectory_.reset();
         });
     auto command = arguments;
@@ -1150,8 +1176,10 @@ void ApplicationController::stageRemoteUpdate(const QString& component, const QS
     process->start(helper, command);
 }
 
-void ApplicationController::offerStagedUpdate(bool desktopUpdate, const QStringList& metadata,
-                                              bool reportErrors)
+void ApplicationController::offerStagedUpdate(
+    bool desktopUpdate, const QStringList& metadata,
+    bool reportErrors, const QString& releaseNotes,
+    const QString& notesVersion)
 {
     if (updatePromptOpen_ || remoteStageProcess_ || !pendingMaintenance_.isEmpty()) return;
     QScopedValueRollback<bool> promptGuard(updatePromptOpen_, true);
@@ -1192,10 +1220,74 @@ void ApplicationController::offerStagedUpdate(bool desktopUpdate, const QStringL
             QString::fromUtf8(check.readAllStandardError()));
         return;
     }
-    if (QMessageBox::question(nullptr, "Install " + component + " update",
-        "The staged " + component + " passed signature and integrity checks. "
-        "Disconnect the library, install the update and restart?",
-        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+    const auto targetVersion =
+        QString::fromUtf8(check.readAllStandardOutput()).trimmed();
+
+    if (stableVersion(targetVersion).isNull()) {
+        if (reportErrors)
+            QMessageBox::warning(nullptr, "Update",
+                "Cannot determine the verified update version.");
+        return;
+    }
+
+    QString installedVersion;
+    if (desktopUpdate) {
+        installedVersion = ROMM_DESKTOP_VERSION;
+    } else {
+        try {
+            installedVersion = engineApi().library.version();
+        } catch (...) {
+            installedVersion = "Not installed";
+        }
+    }
+
+    const QString product = desktopUpdate ? "Desktop" : "Engine";
+
+    QDialog dialog;
+    dialog.setWindowTitle("RomM-On-Demand " + product + " Update");
+    dialog.resize(580, 440);
+
+    QVBoxLayout layout(&dialog);
+
+    QLabel versions(
+        "Installed version: " + installedVersion +
+        "\nAvailable version: " + targetVersion);
+
+    versions.setTextFormat(Qt::PlainText);
+    layout.addWidget(&versions);
+
+    QLabel heading("What's new");
+    layout.addWidget(&heading);
+
+    QPlainTextEdit notes;
+    notes.setReadOnly(true);
+    notes.setPlainText(
+        notesVersion == targetVersion && !releaseNotes.trimmed().isEmpty()
+            ? releaseNotes
+            : QString("Release notes are not available."));
+
+    layout.addWidget(&notes, 1);
+
+    QLabel restart(
+        "The library will disconnect and the application will restart "
+        "to complete the update.");
+
+    restart.setWordWrap(true);
+    layout.addWidget(&restart);
+
+    QDialogButtonBox buttons(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+
+    buttons.button(QDialogButtonBox::Ok)->setText("Install Update");
+    buttons.button(QDialogButtonBox::Cancel)->setText("Later");
+    buttons.button(QDialogButtonBox::Cancel)->setDefault(true);
+
+    connect(&buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    layout.addWidget(&buttons);
+
+    if (dialog.exec() != QDialog::Accepted)
         return;
     pendingMaintenance_ = QStringList{desktopUpdate ? "--apply-desktop" : "--apply"};
     pendingMaintenance_.append(metadata);

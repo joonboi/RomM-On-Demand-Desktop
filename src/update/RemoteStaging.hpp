@@ -88,6 +88,7 @@ inline void writeUpdateMetadata(const QString& path, const QByteArray& bytes) {
 struct SignedUpdate {
     QByteArray manifest, signature;
     UpdatePackage package;
+    QString releaseNotes{};
 };
 
 inline QStringList stableReleaseAssets(const QJsonArray& releases, const QString& component) {
@@ -151,7 +152,20 @@ inline SignedUpdate discoverUpdate(const QString& component, const QByteArray& k
                 throw std::runtime_error("Signed version or archive format disagrees with release");
             if (component == "desktop" && stableVersion(engine) < stableVersion(package.minimumEngine))
                 continue;
-            return {manifest, signature, package};
+            QString notes;
+            for (const auto& value : releases) {
+                const auto release = value.toObject();
+                if (release.value("tag_name").toString() == "v" + version &&
+                    release.value("draft") == QJsonValue(false) &&
+                    release.value("prerelease") == QJsonValue(false)) {
+                    const auto body = release.value("body").toString();
+                    notes = body.left(32768);
+                    if (body.size() > 32768)
+                        notes += "\n\n[Release notes truncated.]";
+                    break;
+                }
+            }
+            return {manifest, signature, package, notes};
         } catch (const std::exception& error) {
             failure = QString::fromUtf8(error.what());
         }

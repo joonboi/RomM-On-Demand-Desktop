@@ -1,3 +1,4 @@
+#include "../../src/platform/ContentPaths.hpp"
 #include "../../src/engine/EngineApi.hpp"
 #include "WindowsFilesystem.hpp"
 #include <winfsp/winfsp.h>
@@ -53,16 +54,21 @@ struct WindowsFilesystem::Impl {
     static Impl& self(FSP_FILE_SYSTEM* f){return *static_cast<Impl*>(f->UserContext);}
     static NTSTATUS error(romm_result_t r){switch(r){case ROMM_OK:return STATUS_SUCCESS;case ROMM_ERROR_NOT_FOUND:return STATUS_OBJECT_NAME_NOT_FOUND;case ROMM_ERROR_INVALID_HANDLE:return STATUS_INVALID_HANDLE;case ROMM_ERROR_AUTHENTICATION:return STATUS_ACCESS_DENIED;case ROMM_ERROR_CANCELLED:return STATUS_CANCELLED;default:return STATUS_IO_DEVICE_ERROR;}}
     void load(){
-        size_t n=0; auto r=desktop::engineApi().romm_engine_list_files(engine,nullptr,0,&n);
+        size_t n=0; auto r=desktop::engineApi().listContent(engine,nullptr,0,&n);
         std::vector<char> buf;
-        while(r==ROMM_ERROR_BUFFER_TOO_SMALL){buf.resize(n);r=desktop::engineApi().romm_engine_list_files(engine,buf.data(),buf.size(),&n);}
+        while(r==ROMM_ERROR_BUFFER_TOO_SMALL){buf.resize(n);r=desktop::engineApi().listContent(engine,buf.data(),buf.size(),&n);}
         if(r!=ROMM_OK||buf.empty()) throw std::runtime_error("Unable to list catalog");
         Catalog next; next.emplace(L"\\",Node{true,0,0,L"\\"});
         std::map<std::wstring,std::wstring> mapped;
+        next.emplace(L"\\ROMs",Node{true,0,0,L"\\ROMs"});
+        next.emplace(L"\\Firmware",Node{true,0,0,L"\\Firmware"});
+        mapped.emplace(L"/ROMs",L"\\ROMs");
+        mapped.emplace(L"/Firmware",L"\\Firmware");
         auto entries=nlohmann::json::parse(buf.data());
         std::sort(entries.begin(),entries.end(),[](const auto& a,const auto& b){return a.at("virtual_path")<b.at("virtual_path");});
         for(const auto& e:entries){
-            auto raw=QString::fromStdString(e.at("virtual_path").get<std::string>()).toStdWString();
+            auto raw=QString::fromStdString(
+                desktop::mountedContentPath(e)).toStdWString();
             if(raw.empty()||raw.front()!=L'/') throw std::runtime_error("Invalid catalog path");
             std::wstring parent=L"\\", original;
             size_t pos=1;

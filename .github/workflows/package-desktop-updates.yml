@@ -1,0 +1,118 @@
+name: Sign validated desktop update candidates
+
+on:
+  workflow_call:
+    inputs:
+      production_run:
+        type: string
+        required: true
+      desktop_commit:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      production_run:
+        description: Completed production binaries run
+        type: string
+        required: true
+      desktop_commit:
+        description: Exact source commit recorded in the payloads
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sign:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.desktop_commit }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          run-id: ${{ inputs.production_run }}
+          path: native
+          github-token: ${{ github.token }}
+
+      - name: Assemble macOS Universal 2 application
+        env:
+          ROMM_MACOS_SIGNING_MODE: ${{ vars.ROMM_MACOS_SIGNING_MODE || 'DEVELOPER_ID' }}
+          ROMM_MACOS_SIGNING_IDENTITY: ${{ vars.ROMM_MACOS_SIGNING_IDENTITY }}
+          ROMM_MACOS_TEAM_ID: ${{ vars.ROMM_MACOS_TEAM_ID }}
+          ROMM_MACOS_NOTARY_PROFILE: ${{ vars.ROMM_MACOS_NOTARY_PROFILE }}
+        run: |
+          set -euo pipefail
+
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/macfuse/macfuse/macfuse-5.5.0/LICENSE.txt \
+            -o macFUSE.txt
+
+          bash packaging/macos/merge-universal.sh \
+            native/macos-amd64-intermediate/macos.tar.gz \
+            native/macos-arm64-intermediate/macos.tar.gz \
+            native/macos-universal2/RomM-On-Demand-Desktop-macOS-universal2.zip \
+            "$PWD/macFUSE.txt"
+
+      - name: Assemble and sign Desktop update packages
+        env:
+          DESKTOP_COMMIT: ${{ inputs.desktop_commit }}
+          TRUST_ANCHOR: ${{ vars.ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX }}
+          DESKTOP_SIGNING_KEY: ${{ secrets.ROMM_DESKTOP_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+
+          [[ "$DESKTOP_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$DESKTOP_COMMIT"
+
+          version=$(sed -nE 's/^[[:space:]]+VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+
+          for platform in linux-amd64 linux-arm64 windows-amd64 windows-arm64 macos-universal2; do
+            mkdir -p "input/$platform"
+
+            case "$platform" in
+              linux-*)
+                tar -xzf native/"$platform"/*.tar.gz -C "input/$platform"
+                ;;
+              windows-*)
+                unzip -q native/"$platform"/*.zip -d "input/$platform"
+                ;;
+              macos-*)
+                ditto -x -k native/"$platform"/*.zip "input/$platform"
+                ;;
+            esac
+
+            grep -Fx "desktop_commit=$DESKTOP_COMMIT" "input/$platform/source-revisions.txt"
+            grep -Fx "engine_tag=v1.0.0" "input/$platform/source-revisions.txt"
+            grep -Fx "engine_commit=c30a94c56395ef5f2158de9e69d92f4737288030" \
+              "input/$platform/source-revisions.txt"
+          done
+
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          chmod 600 "$key"
+
+          test -n "$DESKTOP_SIGNING_KEY"
+          test -n "$TRUST_ANCHOR"
+
+          printf '%s\n' "$DESKTOP_SIGNING_KEY" > "$key"
+
+          PYTHONDONTWRITEBYTECODE=1 python3 scripts/package-desktop-release.py \
+            --version "$version" \
+            --commit "$DESKTOP_COMMIT" \
+            --input input \
+            --output signed \
+            --signing-key "$key" \
+            --trust-anchor "$TRUST_ANCHOR"
+
+          (cd signed && shasum -a 256 -c SHA256SUMS)
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-desktop-candidates
+          path: signed/
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+#include "../../src/platform/ContentPaths.hpp"
 #include "../../src/engine/EngineApi.hpp"
 #define FUSE_USE_VERSION 31
 
@@ -256,7 +257,7 @@ struct FuseFilesystem::Impl {
     {
         size_t required = 0;
 
-        auto result = desktop::engineApi().romm_engine_list_files(
+        auto result = desktop::engineApi().listContent(
             engine, nullptr, 0, &required);
 
         if (result != ROMM_ERROR_BUFFER_TOO_SMALL)
@@ -268,7 +269,7 @@ struct FuseFilesystem::Impl {
         do {
             buffer.resize(required);
 
-            result = desktop::engineApi().romm_engine_list_files(
+            result = desktop::engineApi().listContent(
                 engine,
                 buffer.data(),
                 buffer.size(),
@@ -282,13 +283,16 @@ struct FuseFilesystem::Impl {
 
         Catalog next;
         next.directories["/"].insert(".nomedia");
+        next.directories["/"].insert("ROMs");
+        next.directories["/"].insert("Firmware");
+        next.directories["/ROMs"];
+        next.directories["/Firmware"];
 #ifdef __APPLE__
         next.directories["/"].insert(".metadata_never_index");
 #endif
 
         for (const auto& entry : Json::parse(buffer.data())) {
-            const auto path =
-                entry.at("virtual_path").get<std::string>();
+            const auto path = desktop::mountedContentPath(entry);
 
             fs::path child(path);
 

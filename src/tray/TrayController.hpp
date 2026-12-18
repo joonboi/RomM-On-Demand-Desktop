@@ -29,6 +29,10 @@ public:
         bool libraryAvailable = false);
     void show();
     bool isAvailable() const;
+    void setAvailableUpdates(
+        const QString& engine,
+        const QString& desktop,
+        bool notify);
 
 signals:
     void connectRequested();
@@ -52,6 +56,10 @@ private:
     QAction* openLibrary_;
     QAction* refresh_;
     QAction* settings_;
+    QAction* updates_;
+
+    QString availableEngine_;
+    QString availableDesktop_;
 
     ConnectionState state_ = ConnectionState::Disconnected;
     bool libraryAvailable_ = false;

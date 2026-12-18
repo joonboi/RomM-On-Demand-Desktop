@@ -337,7 +337,17 @@ int main(int argc, char** argv)
             const auto component = args.at(2);
             if (component != "engine" && component != "desktop")
                 throw std::runtime_error("Unknown update component");
-            stageSelectedUpdate(discoverUpdate(component, releaseTrustAnchor(component), {}, args.at(4), args.at(3)), args.at(5));
+            const auto selected = discoverUpdate(
+                component, releaseTrustAnchor(component),
+                {}, args.at(4), args.at(3));
+            stageSelectedUpdate(selected, args.at(5));
+            const QJsonObject details{
+                {"version", selected.package.version},
+                {"notes", selected.releaseNotes}
+            };
+            QTextStream(stdout)
+                << QJsonDocument(details).toJson(QJsonDocument::Compact)
+                << Qt::endl;
             return 0;
         }
 #else
@@ -459,6 +469,7 @@ int main(int argc, char** argv)
         };
         if (checking) {
             preflight();
+            QTextStream(stdout) << package.version << Qt::endl;
             return 0;
         }
         bool validPid = false;

@@ -39,6 +39,23 @@ struct EngineApi {
     decltype(&::romm_engine_stats) romm_engine_stats = library.resolve<decltype(&::romm_engine_stats)>("romm_engine_stats");
     decltype(&::romm_engine_test_connection) romm_engine_test_connection = library.resolve<decltype(&::romm_engine_test_connection)>("romm_engine_test_connection");
     decltype(&::romm_engine_list_files) romm_engine_list_files = library.resolve<decltype(&::romm_engine_list_files)>("romm_engine_list_files");
+    decltype(&::romm_engine_list_files) romm_engine_list_content =
+        library.resolveOptional<decltype(&::romm_engine_list_files)>(
+            "romm_engine_list_content");
+
+    bool hasUnifiedContent() const noexcept {
+        return romm_engine_list_content != nullptr;
+    }
+
+    romm_result_t listContent(romm_engine_t* engine, char* buffer,
+                              size_t capacity, size_t* required) {
+        const auto enumerate = hasUnifiedContent()
+            ? romm_engine_list_content
+            : romm_engine_list_files;
+
+        return enumerate(engine, buffer, capacity, required);
+    }
+
     decltype(&::romm_engine_open_file) romm_engine_open_file = library.resolve<decltype(&::romm_engine_open_file)>("romm_engine_open_file");
     decltype(&::romm_engine_read_at) romm_engine_read_at = library.resolve<decltype(&::romm_engine_read_at)>("romm_engine_read_at");
     decltype(&::romm_engine_close_file) romm_engine_close_file = library.resolve<decltype(&::romm_engine_close_file)>("romm_engine_close_file");
