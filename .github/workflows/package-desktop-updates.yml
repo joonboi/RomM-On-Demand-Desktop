@@ -33,6 +33,15 @@ jobs:
           ref: ${{ inputs.desktop_commit }}
           persist-credentials: false
 
+      # The binary source is the immutable release commit above. Packaging
+      # tools come from the workflow's own revision, so packaging fixes can
+      # recover existing artifacts without changing the release tag.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          persist-credentials: false
+
       - uses: actions/download-artifact@v7
         with:
           run-id: ${{ inputs.production_run }}
@@ -52,7 +61,7 @@ jobs:
             https://raw.githubusercontent.com/macfuse/macfuse/macfuse-5.5.0/LICENSE.txt \
             -o macFUSE.txt
 
-          bash packaging/macos/merge-universal.sh \
+          bash release-tools/packaging/macos/merge-universal.sh \
             native/macos-amd64-intermediate/macos.tar.gz \
             native/macos-arm64-intermediate/macos.tar.gz \
             native/macos-universal2/RomM-On-Demand-Desktop-macOS-universal2.zip \
@@ -61,6 +70,7 @@ jobs:
       - name: Assemble and sign Desktop update packages
         env:
           DESKTOP_COMMIT: ${{ inputs.desktop_commit }}
+          ROMM_MACOS_SIGNING_MODE: ${{ vars.ROMM_MACOS_SIGNING_MODE || 'DEVELOPER_ID' }}
           TRUST_ANCHOR: ${{ vars.ROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX }}
           DESKTOP_SIGNING_KEY: ${{ secrets.ROMM_DESKTOP_SIGNING_KEY }}
         run: |
@@ -101,13 +111,14 @@ jobs:
 
           printf '%s\n' "$DESKTOP_SIGNING_KEY" > "$key"
 
-          PYTHONDONTWRITEBYTECODE=1 python3 scripts/package-desktop-release.py \
+          PYTHONDONTWRITEBYTECODE=1 python3 release-tools/scripts/package-desktop-release.py \
             --version "$version" \
             --commit "$DESKTOP_COMMIT" \
             --input input \
             --output signed \
             --signing-key "$key" \
-            --trust-anchor "$TRUST_ANCHOR"
+            --trust-anchor "$TRUST_ANCHOR" \
+            --macos-signing-mode "$ROMM_MACOS_SIGNING_MODE"
 
           (cd signed && shasum -a 256 -c SHA256SUMS)
 

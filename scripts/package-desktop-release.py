@@ -33,10 +33,29 @@ def runtime_path(path, platform):
     return False
 
 
+def verify_macos_bundle(bundle, signing_mode):
+    # The update manifest is independently signed with the project's pinned
+    # Ed25519 key in both modes. Apple notarization is only possible for
+    # Developer ID releases, not the explicitly configured ad-hoc builds.
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", "--all-architectures",
+                    str(bundle)], check=True)
+    if signing_mode == "DEVELOPER_ID":
+        subprocess.run(["xcrun", "stapler", "validate", str(bundle)], check=True)
+    elif signing_mode == "ADHOC":
+        description = subprocess.run(["codesign", "-dv", "--verbose=4", str(bundle)],
+                                     check=True, capture_output=True, text=True)
+        if "Signature=adhoc" not in description.stdout + description.stderr:
+            raise SystemExit("Expected an ad-hoc signed macOS application")
+    else:
+        raise SystemExit(f"Unsupported macOS signing mode: {signing_mode}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     release.add_arguments(parser)
     parser.add_argument("--minimum-engine", default="1.0.0", type=release.stable_version)
+    parser.add_argument("--macos-signing-mode", choices=("DEVELOPER_ID", "ADHOC"),
+                        default="DEVELOPER_ID")
     args = parser.parse_args()
     platforms = args.platform or list(release.PLATFORMS)
     args.output.mkdir(parents=True, exist_ok=False)
@@ -48,8 +67,7 @@ def main():
             raise SystemExit(f"{platform}: incompatible native payload provenance")
         if platform == "macos-universal2":
             bundle = source / "RomM-On-Demand Desktop.app"
-            subprocess.run(["codesign", "--verify", "--deep", "--strict", "--all-architectures", str(bundle)], check=True)
-            subprocess.run(["xcrun", "stapler", "validate", str(bundle)], check=True)
+            verify_macos_bundle(bundle, args.macos_signing_mode)
         filename = f"RomM-Desktop-Update-{args.version}-{platform}.tar.gz"
         archive = args.output / filename
         files = {}

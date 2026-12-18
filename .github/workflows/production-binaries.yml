@@ -8,6 +8,11 @@ on:
         description: Stable Desktop release tag
         type: string
         required: true
+      reuse_production_run:
+        description: Optional completed production run containing all six native artifacts (sign and publish only)
+        type: string
+        required: false
+        default: ''
 permissions:
   actions: read
   contents: read
@@ -21,6 +26,7 @@ jobs:
       tag: ${{ steps.source.outputs.tag }}
       commit: ${{ steps.source.outputs.commit }}
       needed: ${{ steps.source.outputs.needed }}
+      reuse_run: ${{ steps.source.outputs.reuse_run }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -34,6 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.desktop_tag }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REUSE_RUN: ${{ inputs.reuse_production_run || '' }}
         run: |
           set -euo pipefail
 
@@ -64,7 +71,22 @@ jobs:
             needed=false
           fi
 
+          if [[ -n "$REUSE_RUN" && "$needed" == true ]]; then
+            [[ "$REUSE_RUN" =~ ^[0-9]+$ ]]
+            gh run view "$REUSE_RUN" --repo "$GITHUB_REPOSITORY" \
+              --json status,workflowName \
+              --jq '(.status == "completed" and .workflowName == "Production binaries")' |
+              grep -Fx true
+
+            available=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | .name')
+            for name in linux-amd64 linux-arm64 windows-amd64 windows-arm64 macos-amd64-intermediate macos-arm64-intermediate; do
+              grep -Fxq "$name" <<< "$available"
+            done
+          fi
+
           {
+            echo "reuse_run=$REUSE_RUN"
             echo "tag=$TAG"
             echo "commit=$commit"
             echo "needed=$needed"
@@ -72,7 +94,7 @@ jobs:
 
   build:
     needs: resolve
-    if: needs.resolve.outputs.needed == 'true'
+    if: needs.resolve.outputs.needed == 'true' && needs.resolve.outputs.reuse_run == ''
     strategy:
       fail-fast: false
       matrix:
@@ -318,9 +340,14 @@ jobs:
 
   sign:
     needs: [resolve, build]
+    if: >-
+      ${{ !cancelled() && needs.resolve.result == 'success' &&
+          needs.resolve.outputs.needed == 'true' &&
+          ((needs.resolve.outputs.reuse_run == '' && needs.build.result == 'success') ||
+           (needs.resolve.outputs.reuse_run != '' && needs.build.result == 'skipped')) }}
     uses: ./.github/workflows/package-desktop-updates.yml
     with:
-      production_run: ${{ github.run_id }}
+      production_run: ${{ needs.resolve.outputs.reuse_run || github.run_id }}
       desktop_commit: ${{ needs.resolve.outputs.commit }}
     secrets: inherit
 
