@@ -189,7 +189,7 @@ jobs:
           echo 'PKG_CONFIG_PATH=/usr/local/lib/pkgconfig' >> "$GITHUB_ENV"
       - name: Prepare updater dependencies
         run: |
-          ROMM_VCPKG_PACKAGES='libarchive[core] openssl zlib' \
+          ROMM_VCPKG_PACKAGES='libarchive[core] openssl zlib nlohmann-json' \
             bash packaging/common/build-engine-dependencies.sh "${{ matrix.arch }}"
       - name: Compile desktop against the validated SDK
         env:
@@ -200,7 +200,17 @@ jobs:
         run: |
           set -euo pipefail
           sdk="$PWD/baseline/sdk"
+          qt_prefix="$QT_ROOT_DIR"
+
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            sdk=$(cygpath -m "$sdk")
+            qt_prefix=$(cygpath -m "$qt_prefix")
+          fi
+
+          test -f "$sdk/lib/cmake/RomM/RomMConfig.cmake"
+
           args=(-DCMAKE_BUILD_TYPE=Release
+                "-DRomM_DIR=$sdk/lib/cmake/RomM"
                 "-DCMAKE_TOOLCHAIN_FILE=$RUNNER_TEMP/vcpkg/scripts/buildsystems/vcpkg.cmake"
                 "-DVCPKG_TARGET_TRIPLET=$TRIPLET")
           if [[ "$RUNNER_OS" == macOS ]]; then
@@ -212,7 +222,7 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then
             generator=(-G "${{ matrix.arch == 'arm64' && 'Visual Studio 18 2026' || 'Visual Studio 17 2022' }}" -A "${{ matrix.arch == 'arm64' && 'ARM64' || 'x64' }}")
           fi
-          cmake -S . -B build "${generator[@]}" "${args[@]}" -DROMM_DESKTOP_PRODUCTION=ON "-DROMM_UPDATE_PUBLIC_KEY_HEX=$UPDATE_PUBLIC_KEY" "-DROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX=$DESKTOP_UPDATE_PUBLIC_KEY" "-DCMAKE_PREFIX_PATH=$sdk;$QT_ROOT_DIR"
+          cmake -S . -B build "${generator[@]}" "${args[@]}" -DROMM_DESKTOP_PRODUCTION=ON "-DROMM_UPDATE_PUBLIC_KEY_HEX=$UPDATE_PUBLIC_KEY" "-DROMM_DESKTOP_UPDATE_PUBLIC_KEY_HEX=$DESKTOP_UPDATE_PUBLIC_KEY" "-DCMAKE_PREFIX_PATH=$qt_prefix"
           cmake --build build --config Release --parallel 2
       - name: Stage Linux payload
         if: matrix.platform == 'linux'
