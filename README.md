@@ -83,6 +83,10 @@ A working RomM server and account are required. Network speed, cache settings an
 - **Windows:** the application uses WinFsp; a restart may be needed. Native Windows ARM64 execution was not hardware-validated for the initial installer release.
 - **macOS:** macFUSE may require additional system approval. The initial installer is not Apple-notarized.
 
+## Troubleshooting
+
+- **Linux:** [Desktop starts at login but the tray icon or automatic connection is missing](docs/troubleshooting-linux.md) — includes an optional, reversible 15-second autostart delay.
+
 ## Building from source
 
 You will need CMake 3.20+, a C++17 compiler, Qt 6.5+, the RomM-On-Demand engine SDK, and the development dependencies listed in [dependencies.conf](packaging/common/dependencies.conf).
