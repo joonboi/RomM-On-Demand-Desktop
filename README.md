@@ -10,13 +10,43 @@
 [![GitHub Release](https://img.shields.io/github/v/release/joonboi/RomM-On-Demand-Desktop)](https://github.com/joonboi/RomM-On-Demand-Desktop/releases)
 [![Engine](https://img.shields.io/badge/Engine-RomM%20On--Demand-purple)](https://github.com/joonboi/RomM-On-Demand)
 
-Linux · Windows · macOS
+**Download installers:** [Linux](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-Linux.run) · [Windows](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-Windows.exe) · [macOS](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-macOS.dmg)
 
 </div>
 
 RomM-On-Demand Desktop is an independent, open-source application that brings your self-hosted [RomM](https://romm.app/) library to your computer.
 
 Instead of downloading your entire collection to each device, you can browse your mounted library and open games in compatible emulators and frontends. The [RomM-On-Demand engine](https://github.com/joonboi/RomM-On-Demand) retrieves and caches the data as needed.
+
+## Download and install
+
+**New users:** choose your operating system to download the standalone graphical installer directly.
+
+| Operating system | Download installer | Architectures |
+| --- | --- | --- |
+| Linux | [Download Linux (.run)](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-Linux.run) | AMD64, ARM64 |
+| Windows 10+ | [Download Windows (.exe)](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-Windows.exe) | AMD64, ARM64 |
+| macOS 13+ | [Download macOS (.dmg)](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/download/v1.0.0/RomM-On-Demand-Desktop-macOS.dmg) | Intel, Apple Silicon |
+
+The standalone installers are hosted in the [v1.0.0 installer release](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/tag/v1.0.0), which also provides standalone archives and checksums.
+
+### Linux installation
+
+**Important:** Linux requires executable permission on the downloaded `.run` installer. Open a terminal and run the following commands (adjust the download directory if necessary):
+
+```bash
+cd ~/Downloads
+chmod +x RomM-On-Demand-Desktop-Linux.run
+./RomM-On-Demand-Desktop-Linux.run
+```
+
+If you receive a `Permission denied` error, make sure you have set the executable permission before launching the installer.
+
+### Updating after installation
+
+After installing, launch RomM-On-Demand Desktop and choose **Check for Updates** from the system tray to install the latest application and engine versions.
+
+The [latest desktop release](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/latest) contains update packages rather than standalone graphical installers. Existing users can update directly through the application.
 
 ## Features
 
@@ -28,18 +58,6 @@ Instead of downloading your entire collection to each device, you can browse you
 - Update notifications and release notes.
 - Independently updatable application and engine.
 - Graphical installers for Linux, Windows and macOS.
-
-## Download
-
-**New users:** download your platform's installer from the [v1.0.0 installer release](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/tag/v1.0.0).
-
-| Operating system | Installer | Architectures |
-| --- | --- | --- |
-| Linux | `RomM-On-Demand-Desktop-Linux.run` | AMD64, ARM64 |
-| Windows 10+ | `RomM-On-Demand-Desktop-Windows.exe` | AMD64, ARM64 |
-| macOS 13+ | `RomM-On-Demand-Desktop-macOS.dmg` | Intel, Apple Silicon |
-
-After installing, choose **Check for Updates** from the system tray to install the latest application and engine versions. The [latest desktop release](https://github.com/joonboi/RomM-On-Demand-Desktop/releases/latest) contains update packages, not new standalone installers.
 
 ## Getting started
 
